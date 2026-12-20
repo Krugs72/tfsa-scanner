@@ -88,7 +88,8 @@ LEGENDS = ["cowan", "buffett", "lynch", "growth", "greenblatt", "piotroski", "gr
 LEGEND_LABELS = {"cowan": "Cowan", "buffett": "Buffett", "lynch": "Lynch", "growth": "Growth",
                  "greenblatt": "Greenblatt", "piotroski": "Piotroski", "graham": "Graham",
                  "oneil": "O'Neil", "momentum": "Momentum"}
-SCORING_VERSION = "v3"
+SCORING_VERSION = "v4"
+MIN_SALES_GROWTH = 0.10     # v4: non-DCA picks need sales growing 10%+ a year
 DCA_ZONE_BELOW_BAND = -15   # % below the 20-week line
 DCA_MIN_BUFFETT = 14        # only quality businesses (Buffett passes)
 DCA_ZONE_POINTS = 14        # counts as Cowen agreeing (slow buying, not a lump sum)

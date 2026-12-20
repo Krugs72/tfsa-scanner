@@ -676,6 +676,10 @@ def red_flags(r, f):
                                         ((ocf is not None and ni and ocf < ni) or
                                          (fwd_g is not None and fwd_g < 0.20)))):
         flags.append("one-off earnings jump?")
+    elif eg is not None and eg > 1.0 and rg is not None and rg < 0.05:
+        # v4 (Dec 19, 2026): earnings doubled while sales were flat or falling (SIG +148% on -3% sales,
+        # PHIN +415% on flat sales) - usually tax, interest or cost cuts, not a growing business
+        flags.append("one-off? earnings doubled on flat/falling sales")
     if rg is not None and rg > 0.5 and fwd_g is not None and fwd_g < 0.15:
         flags.append("sales jump may be an acquisition")
     up, na = r.get("upside"), f.get("numberOfAnalystOpinions") or 0
@@ -961,6 +965,9 @@ def signal(r, regime, held):
             and r["buffett"] >= config.ENTRY_MIN_BUFFETT):
         strong = trend == "JUST RECLAIMED band" and r["passes"] >= 4
         sig = "STRONG ENTRY SIGNAL" if strong else "ENTRY SIGNAL"
+        if "mid-week" in trend:
+            # v4: in v3 mid-week bounces went 1 for 5 vs VEQT (HIG -11%). Heads-up only until Friday's close.
+            sig = "EARLY SIGNAL (Friday close pending)"
         return sig + (" (market risk-off)" if regime == "RISK-OFF" else "")
     if r.get("dca_zone") and r.get("pick_ok", True) and r["passes"] >= 3:
         return "DCA ZONE (buy slowly)"
@@ -1161,7 +1168,7 @@ def write_reports(df, macro):
             "peg", "buffett_notes", "buzz", "news_tone", "reddit_tone", "headline", "is_stock",
             "sector", "rev_growth", "eps_growth", "pe", "mcap_b", "ret_26w", "growth_score",
             "passes_raw", "legends_avail", "legends_na", "agree", "graham", "momentum", "growth", "dca_zone",
-            "piotroski", "f_score", "shares_chg", "red_flags", "red_flag_count", "pick_ok",
+            "piotroski", "f_score", "shares_chg", "red_flags", "red_flag_count", "pick_ok", "growth_ok",
             "ret_4w", "total_raw", "industry", "commodity_gate",
             "target", "n_analysts", "upside", "st_bull"]
     df = df.reindex(columns=cols)
@@ -1375,7 +1382,11 @@ def main(quick=False):
     # v3: a big recent drop is the whole point of a DCA-zone buy, so it doesn't count toward blocking
     nblock = df.apply(lambda r: sum(1 for x in r["red_flags"]
                                     if not (r.get("dca_zone") and x.startswith("fell "))), axis=1)
-    df["pick_ok"] = ~serious & (nblock < 2)
+    # v4 (Dec 19, 2026): outside the DCA zone a pick needs a growing business. In v3, the 8 picks with
+    # sales growth under 10% averaged -5.4% and none beat VEQT (cheap-but-stalled value traps).
+    rg = pd.to_numeric(df["rev_growth"], errors="coerce")
+    df["growth_ok"] = df["dca_zone"].astype(bool) | (rg >= config.MIN_SALES_GROWTH) | ~df["is_stock"].astype(bool)
+    df["pick_ok"] = ~serious & (nblock < 2) & df["growth_ok"]
     df["total"] = (df["total_raw"] - 5 * nflag).clip(lower=0).astype(int)
     df["red_flags"] = df["red_flags"].map(lambda fl: "; ".join(fl))
     # Commodity gate (Nov 19, 2026): a miner or oil producer can't be a pick while its metal/oil
