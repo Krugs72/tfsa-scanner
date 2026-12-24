@@ -2,12 +2,22 @@ name: Daily TFSA scan
 
 on:
   schedule:
-    # Weekday mornings 09:17 UTC (~3:17am Edmonton; the bigger scan takes ~30-40 min). GitHub often starts scheduled runs late, so this leaves room before the 6:41am brief
-    - cron: "17 7 * * 1-5"
-  workflow_dispatch:      # lets you hit "Run workflow" by hand in the Actions tab
+    # Dec 24, 2026: since Dec 10 GitHub has been starting scheduled runs 7-20 hours late (and skipped
+    # Dec 19 entirely). So the main run is now the EVENING before, right after the market closes
+    # (22:13 UTC = 3:13pm Edmonton, US close is 21:00 UTC in winter / 20:00 in summer). Even 7+ hours
+    # late it lands overnight, before the 4:53am brief. Two backups overnight in case GitHub drops a run;
+    # the "Already scanned?" step makes them stop in seconds if the evening scan already landed.
+    - cron: "13 22 * * 1-5"   # main: weekday evenings after the close
+    - cron: "43 3 * * *"      # backup 1 (~8:43pm / 9:43pm Edmonton)
+    - cron: "17 7 * * *"      # backup 2 (the old time, ~12:17am Edmonton)
+  workflow_dispatch:      # lets you hit "Run workflow" by hand in the Actions tab (always runs)
 
 permissions:
   contents: write         # so it can save the reports back into the repo
+
+concurrency:
+  group: daily-scan       # never two scans at once (they'd fight over the push)
+  cancel-in-progress: false
 
 jobs:
   scan:
@@ -15,21 +25,56 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
+
+      - name: Already scanned since the last market close?
+        id: check
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import subprocess, datetime as dt
+          now = dt.datetime.now(dt.timezone.utc)
+          # Most recent weekday close that has passed (20:00 UTC works in summer and winter for our run times)
+          close = now.replace(hour=20, minute=0, second=0, microsecond=0)
+          if close > now:
+              close -= dt.timedelta(days=1)
+          while close.weekday() >= 5:          # Sat/Sun -> back to Friday
+              close -= dt.timedelta(days=1)
+          out = subprocess.run(["git", "log", "-30", "--format=%cI|%s"], capture_output=True, text=True).stdout
+          last = None
+          for line in out.splitlines():
+              when, subj = line.split("|", 1)
+              if subj.startswith("Weekly scan"):
+                  last = dt.datetime.fromisoformat(when)
+                  break
+          fresh = last is not None and last >= close
+          print(f"skip={'true' if fresh else 'false'}")
+          import sys
+          print(f"last close {close:%Y-%m-%d %H:%M} UTC, last scan {last}, skip={fresh}", file=sys.stderr)
+          EOF
+
+      - name: Skip (today's scan is already saved)
+        if: github.event_name == 'schedule' && steps.check.outputs.skip == 'true'
+        run: echo "A scan already landed after the last market close. Nothing to do."
 
       - uses: actions/setup-python@v5
+        if: github.event_name != 'schedule' || steps.check.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Install
+        if: github.event_name != 'schedule' || steps.check.outputs.skip != 'true'
         run: pip install -r requirements.txt
 
       - name: Run scanner
+        if: github.event_name != 'schedule' || steps.check.outputs.skip != 'true'
         env:
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
         run: python scanner.py
 
       - name: Save reports to the repo
+        if: github.event_name != 'schedule' || steps.check.outputs.skip != 'true'
         run: |
           git config user.name "tfsa-scanner bot"
           git config user.email "actions@users.noreply.github.com"
