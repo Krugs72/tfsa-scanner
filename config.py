@@ -107,12 +107,11 @@ FOMC_DATES = [
 
 # Close watch (Nov 18, 2026): daily detail on gold, silver, Bitcoin and MSTR.
 # name: Yahoo ticker. Shown in brief.md and written to reports/watch.csv.
+# Dec 24, 2026: dropped GLD/SLV (they duplicated CGL.C/PSLV; GLD/SLV still drive the commodity gate below)
 CLOSE_WATCH = {
     "Bitcoin": "BTC-USD",
     "Gold (CGL.C/ZGLD)": "CGL-C.TO",
-    "Gold (spot, GLD)": "GLD",
     "Silver (PSLV)": "PSLV.TO",
-    "Silver (spot, SLV)": "SLV",
     "Wheaton (WPM)": "WPM.TO",
     "MSTR": "MSTR",
     "Tesla": "TSLA",
