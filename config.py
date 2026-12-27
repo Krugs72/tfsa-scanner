@@ -4,7 +4,7 @@ Tickers use Yahoo Finance format: Canadian stocks end in .TO (TSX) or .V (Ventur
 """
 
 # What you own right now. These always show at the top of the report.
-HOLDINGS = ["VEQT.TO", "XDIV.TO", "MSTR", "INFQ", "IMSR", "CCO.TO", "CGL-C.TO"]  # MSTR held as Cboe Canada CDR; trend uses US MSTR
+HOLDINGS = ["VEQT.TO", "VFV.TO", "XDIV.TO", "FBTC.TO", "MSTR", "INFQ", "IMSR", "CCO.TO", "CGL-C.TO"]  # MSTR held as Cboe Canada CDR (FHSA); trend uses US MSTR. Dec 27, 2026: added FBTC (Fidelity Bitcoin ETF, ~27-40% of TFSA) and VFV; CCO/CGL.C stay until Langley confirms they are sold
 
 # Extra names to always include (on top of the S&P 500 + TSX Composite scan)
 WATCHLIST = [
