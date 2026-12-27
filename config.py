@@ -117,7 +117,7 @@ DCA_ZONE_POINTS = 14        # counts as Cowen agreeing (slow buying, not a lump 
 SHARE_CLASS_DUPES = {"FOX": "FOXA", "GOOG": "GOOGL", "NWS": "NWSA", "BRK-A": "BRK-B",
                      "UA": "UAA", "LEN-B": "LEN", "BF-A": "BF-B", "HEI-A": "HEI",
                      "MOG-B": "MOG-A", "CWEN-A": "CWEN", "BIO-B": "BIO",
-                     "CCL-B.TO": "CCL-A.TO", "RCI-A.TO": "RCI-B.TO", "TECK-A.TO": "TECK-B.TO"}
+                     "CCL-A.TO": "CCL-B.TO", "CTC.TO": "CTC-A.TO", "RCI-A.TO": "RCI-B.TO", "TECK-A.TO": "TECK-B.TO"}
 
 FRIDAY_HOLIDAYS = {"2026-04-03", "2026-12-25", "2027-01-01", "2027-03-26", "2027-06-18",
                    "2027-12-24", "2028-04-14"}
