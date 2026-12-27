@@ -65,12 +65,31 @@ REPORT_DIR = "reports"
 # Canadian-listed stocks (.TO/.V) and CDRs (CAD-hedged US stocks on Cboe Canada) avoid it.
 # US ticker -> Cboe Canada CDR ticker (from CIBC/BMO CDR announcements; check
 # cboe.com/listings/ca/cdr for the full, current list and add more here).
+# CIBC CDRs (CAD-hedged, no FX fee), US/Yahoo ticker -> CDR ticker. Rebuilt Dec 27, 2026 from CIBC's
+# CDR summary (cdr.cibc.com, ~140 listings); audit found 96 US names missing (NVDA, META, AVGO...).
 CDR_MAP = {
-    "ABT": "ABT", "AMGN": "AMGN", "AZO": "AZO", "SCHW": "SCHW", "FI": "FI",
-    "GEV": "GEV", "GILD": "GILD", "KKR": "KKR", "MS": "MS", "NEE": "NEE",
-    "PEP": "PEP", "SPGI": "SPGI", "TJX": "TJX", "UNP": "UNP", "WM": "WAST",
-    "ABNB": "ABNB", "AMAT": "AMAT", "ANET": "ANET", "BX": "BX", "CMG": "CMGS",
-    "MRK": "MRK", "OXY": "OXY", "ORCL": "ORAC", "PLTR": "PLTR", "WFC": "WFCS",
+    "AAPL": "AAPL", "ABBV": "ABBV", "ABNB": "ABNB", "ABT": "ABT", "ADBE": "ADBE", "AMAT": "AMAT",
+    "AMD": "AMD", "AMGN": "AMGN", "AMZN": "AMZN", "ANET": "ANET", "APH": "APH", "ASML": "ASML",
+    "AVGO": "AVGO", "AXP": "AXP", "AZO": "AZO", "BA": "BA", "BAC": "BOFA", "BE": "BE",
+    "BKNG": "BKNG", "BLK": "BLK", "BMY": "BMY", "BRK-B": "BRK", "BX": "BX", "C": "CITI",
+    "CAT": "CATR", "CEG": "CEGS", "CMG": "CMGS", "COHR": "COHR", "COIN": "COIN", "COST": "COST",
+    "CRM": "CRM", "CRWD": "CRWD", "CRWV": "CRWV", "CSCO": "CSCO", "CVS": "CVS", "CVX": "CVX",
+    "DDOG": "DDOG", "DE": "DEER", "DELL": "DELL", "DHI": "DHI", "DIS": "DIS", "F": "F",
+    "FCX": "FCXS", "FI": "FISV", "FISV": "FISV", "FTNT": "FTNT", "GE": "GE", "GEV": "GEV",
+    "GILD": "GILD", "GOOG": "GOOG", "GOOGL": "GOOG", "GS": "GS", "HD": "HD", "HON": "HON",
+    "HOOD": "HOOD", "IBM": "IBM", "INTC": "INTC", "INTU": "INTU", "ISRG": "ISRG", "JNJ": "JNJ",
+    "JPM": "JPM", "KKR": "KKR", "KLAC": "KLAC", "KO": "COLA", "LITE": "LUME", "LLY": "LLY",
+    "LMT": "LMT", "LRCX": "LRCX", "LULU": "LULU", "MA": "MA", "MCD": "MCD", "META": "META",
+    "MMM": "MMMM", "MRK": "MRK", "MRVL": "MRV", "MS": "MS", "MSFT": "MSFT", "MSTR": "MSTR",
+    "MU": "MU", "NBIS": "NBIS", "NEE": "NEE", "NFLX": "NFLX", "NKE": "NKE", "NOC": "NOC",
+    "NOW": "NOWS", "NVDA": "NVDA", "NVO": "NOVO", "NVS": "NVS", "ORCL": "ORAC", "OXY": "OXY",
+    "PANW": "PANW", "PEP": "PEP", "PFE": "PFE", "PG": "PG", "PLTR": "PLTR", "PM": "ZYNS",
+    "PWR": "PWRS", "PYPL": "PYPL", "QCOM": "QCOM", "RDDT": "RDDT", "RKLB": "RKLB", "RTX": "RTX",
+    "SBUX": "SBUX", "SCHW": "SCHW", "SMCI": "SMCI", "SNDK": "SNDK", "SNOW": "SNOW", "SNY": "SNY",
+    "SPCX": "SPCX", "SPGI": "SPGI", "STZ": "STZ", "SYK": "SYK", "TJX": "TJX", "TMO": "TMO",
+    "TMUS": "TMUS", "TSLA": "TSLA", "TXN": "TXN", "UBER": "UBER", "UNH": "UNH", "UNP": "UNP",
+    "UPS": "UPS", "V": "VISA", "VLO": "VLO", "VRT": "VRT", "VZ": "VZ", "WDC": "WDC",
+    "WFC": "WFCS", "WM": "WAST", "WMT": "WMT", "XOM": "XOM",
 }
 
 # --- Signals ---
@@ -93,6 +112,9 @@ MIN_SALES_GROWTH = 0.10     # v4: non-DCA picks need sales growing 10%+ a year
 DCA_ZONE_BELOW_BAND = -15   # % below the 20-week line
 DCA_MIN_BUFFETT = 14        # only quality businesses (Buffett passes)
 DCA_ZONE_POINTS = 14        # counts as Cowen agreeing (slow buying, not a lump sum)
+# NYSE Fridays with no trading (Dec 27 audit fix): the week's last close is Thursday
+FRIDAY_HOLIDAYS = {"2026-04-03", "2026-12-25", "2027-01-01", "2027-03-26", "2027-06-18",
+                   "2027-12-24", "2028-04-14"}
 PIOTROSKI_TOP_N = 250   # how many top candidates get the full-statement Piotroski check
 
 

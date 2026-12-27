@@ -153,8 +153,23 @@ def _clean(d):
 
 
 def _has_data(info):
+    # Dec 27 audit fix: ETFs/funds have no P/E or sector; they were treated as "no data" and then
+    # scored as failing companies (false EXIT WATCH on CGL.C, IBIT, FBTC)
+    if info and info.get("quoteType") in ("ETF", "MUTUALFUND"):
+        return True
     return bool(info) and any(info.get(k) is not None for k in
                               ("marketCap", "trailingPE", "forwardPE", "sector", "returnOnEquity"))
+
+
+def loss_maker(f):
+    """Dec 27 audit fix: True if the company is losing money now. Yahoo leaves trailingPE blank
+    for money-losers, so the forward-P/E backups were letting them score on Lynch/Greenblatt."""
+    tpe, ni = f.get("trailingPE"), f.get("netIncomeToCommon")
+    if tpe is not None and tpe > 0:
+        return False
+    if ni is not None:
+        return ni <= 0
+    return tpe is not None and tpe <= 0
 
 
 def _reset_yf_crumb():
@@ -432,6 +447,9 @@ def week_in_progress(closes, crypto=False):
         end = last + pd.Timedelta(days=7)
     elif last.weekday() == 0:
         end = last + pd.Timedelta(days=4, hours=21)
+        # Dec 27 audit fix: when Friday is a market holiday the week's last close is Thursday
+        if (last + pd.Timedelta(days=4)).strftime("%Y-%m-%d") in config.FRIDAY_HOLIDAYS:
+            end = last + pd.Timedelta(days=3, hours=21)
     else:                                   # already labelled by its last day (e.g. Friday)
         end = last + pd.Timedelta(hours=21)
     return now < end
@@ -512,6 +530,8 @@ def lynch(f):
     then sales growth. Returns None (no data, not a fail) if growth can't be found."""
     if is_fund(f):
         return 0, None
+    if loss_maker(f):
+        return 0, None              # losing money now: Lynch passes (forward P/E can't rescue it)
     pe = f.get("trailingPE") or f.get("forwardPE")
     peg = f.get("trailingPegRatio") or f.get("pegRatio")
     eg = f.get("earningsGrowth")
@@ -589,13 +609,18 @@ def graham(f):
         return 0                                   # no profits: Graham passes
     pts, tests = 0, 0
     tests += 6; pts += 6 if pe <= 15 else 3 if pe <= 20 else 0
-    if pb and pb > 0:
+    neg_equity = pb is not None and pb < 0
+    if neg_equity:
+        tests += 6                                 # owes more than it owns: fails the asset test
+    elif pb and pb > 0:
         tests += 6; pts += 6 if (pb <= 1.5 or pe * pb <= 22.5) else 3 if pe * pb <= 40 else 0
     cr = f.get("currentRatio")
     if cr is not None:
         tests += 4; pts += 4 if cr >= 2 else 2 if cr >= 1.5 else 0
     de = f.get("debtToEquity")
-    if de is not None:
+    if neg_equity:
+        tests += 2                                 # negative equity: fails the debt test too
+    elif de is not None:
         tests += 2; pts += 2 if de / 100 <= 1 else 0
     tests += 2; pts += 2 if (f.get("dividendYield") or 0) > 0 else 0
     return round(pts * 20 / tests) if tests >= 10 else None
@@ -614,6 +639,40 @@ def _row(df, *names):
         if n in df.index:
             return df.loc[n]
     return None
+
+
+def acquisition_check(ticker):
+    """Dec 27 audit fix: did the company buy another one in the last year? A big jump in goodwill +
+    intangibles (what you pay above a target's book value) means part of the 'sales growth' was bought.
+    Returns (jump as a share of total assets, goodwill growth) or (None, None)."""
+    import yfinance as yf
+    try:
+        q = yf.Ticker(ticker).quarterly_balance_sheet
+    except Exception:
+        return None, None
+    if q is None or q.shape[1] < 4:
+        return None, None
+
+    def gwi(col):
+        tot = 0.0
+        r = _row(q, "Goodwill And Other Intangible Assets")
+        if r is not None:
+            x = r.iloc[col]
+            return None if pd.isna(x) else float(x)
+        found = False
+        for name in ("Goodwill", "Other Intangible Assets"):
+            r = _row(q, name)
+            if r is not None and not pd.isna(r.iloc[col]):
+                tot += float(r.iloc[col]); found = True
+        return tot if found else None
+    old_col = min(4, q.shape[1] - 1)                 # ~a year back
+    g0, g1 = gwi(0), gwi(old_col)
+    ta = _row(q, "Total Assets")
+    ta0 = None if ta is None or pd.isna(ta.iloc[0]) else float(ta.iloc[0])
+    if g0 is None or not ta0:
+        return None, None
+    g1 = g1 or 0.0
+    return (g0 - g1) / ta0, ((g0 / g1 - 1) if g1 > 0 else None)
 
 
 def piotroski(ticker):
@@ -682,6 +741,10 @@ def red_flags(r, f):
         flags.append("one-off? earnings doubled on flat/falling sales")
     if rg is not None and rg > 0.5 and fwd_g is not None and fwd_g < 0.15:
         flags.append("sales jump may be an acquisition")
+    pm = f.get("profitMargins")
+    if pm is not None and pm > 1.0 and not any("one-off" in x for x in flags):
+        # Dec 27 audit fix: profit bigger than sales = a one-time gain (FCR.UN: $747M tax recovery)
+        flags.append("one-off? profit bigger than sales (one-time gain)")
     up, na = r.get("upside"), f.get("numberOfAnalystOpinions") or 0
     if up is not None and up < 0 and na >= 3:
         flags.append("analyst target below price")
@@ -720,6 +783,8 @@ def greenblatt_ranks(df):
     out[finm] = rank(finm, roe.fillna(roa), (1 / pe).where(pe > 0))[finm]
     # losing money = genuinely fails the Magic Formula
     out[stock & ((pe <= 0) | (pe.isna() & (roa.fillna(0) <= 0)))] = 0
+    if "loss_maker" in df:                 # Dec 27 audit fix: forward P/E can't rescue a money-loser
+        out[stock & df["loss_maker"].fillna(False).astype(bool)] = 0
     out[~stock] = 0
     return out
 
@@ -908,7 +973,7 @@ def verdict(r, regime):
         v = "WAIT FOR ENTRY"
     elif "RECLAIMED" in r["trend"] and passes >= 2:
         v = "EMERGING"
-    elif r["oneil"] >= 14 and r["cowan"] >= 16:
+    elif (r.get("growth") or 0) >= 14 and r["cowan"] >= 16:     # Dec 27: Growth, not O'Neil (info only since v3)
         v = "EMERGING"
     elif "Overheated" in r["trend"]:
         v = "DON'T CHASE"
@@ -988,7 +1053,7 @@ def add_growth_score(df):
     rg = pd.to_numeric(df["rev_growth"], errors="coerce").fillna(0).clip(-0.5, 1.0)
     eg = pd.to_numeric(df["eps_growth"], errors="coerce").fillna(0).clip(-1, 2.0)
     score = (rg.rank(pct=True) * 30 + eg.rank(pct=True) * 20 +
-             df["oneil"] * 1.0 + df["lynch"].fillna(10) * 0.5 + df["cowan"] * 0.75 + df["buffett"] * 0.25)
+             df["growth"].fillna(0) * 1.0 + df["lynch"].fillna(10) * 0.5 + df["cowan"] * 0.75 + df["buffett"] * 0.25)
     # Miners/oil "growth" is mostly commodity prices, not the business: knock 15% off
     score = score.where(~df["sector"].isin(CYCLICAL), score * 0.85)
     df["growth_score"] = score.clip(upper=100).round().astype(int)
@@ -1301,6 +1366,7 @@ def main(quick=False):
                          "rev_growth": f.get("revenueGrowth"),
                          "eps_growth": f.get("earningsQuarterlyGrowth"),
                          "pe": f.get("trailingPE") or f.get("forwardPE"),
+                         "loss_maker": loss_maker(f),
                          "target": f.get("targetMeanPrice"),
                          "n_analysts": f.get("numberOfAnalystOpinions"),
                          "upside": (f["targetMeanPrice"] / tr["price"] - 1)
@@ -1372,6 +1438,25 @@ def main(quick=False):
         if sc is not None and sc > 0.05:
             df.at[i, "red_flags"] = list(df.at[i, "red_flags"]) + [f"new shares +{sc * 100:.0f}%"]
         time.sleep(0.3)
+    # Dec 27 audit fix: takeover check on the candidates + the fastest growers (they're the ones whose
+    # "sales growth" can be bought). Old rule only caught it when next year's growth was under 15%.
+    fast = list(df[df.is_stock.astype(bool) & (pd.to_numeric(df.rev_growth, errors="coerce") >= 0.15)]
+                .sort_values("total_raw", ascending=False).ticker.head(0 if quick else 80))
+    acq_n = 0
+    for t in dict.fromkeys(cand + fast):
+        i = df.index[df.ticker == t][0]
+        rg = df.at[i, "rev_growth"]
+        if not df.at[i, "is_stock"] or rg is None or pd.isna(rg) or rg < 0.10:
+            continue
+        jump, gw_g = acquisition_check(t)
+        df.at[i, "gw_jump"] = jump
+        fl = list(df.at[i, "red_flags"])
+        if jump is not None and jump >= 0.10 and (gw_g is None or gw_g >= 0.30) \
+                and not any("acquisition" in x for x in fl):
+            df.at[i, "red_flags"] = fl + [f"sales jump from an acquisition (goodwill +{jump * 100:.0f}% of assets in a year)"]
+            acq_n += 1
+        time.sleep(0.3)
+    print(f"    acquisition check: {acq_n} flagged")
     df = score(df)
 
     # Red flags: each one costs 5 points; serious ones (or 2+) block a stock from the picks
