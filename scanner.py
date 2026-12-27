@@ -532,6 +532,8 @@ def lynch(f):
         return 0, None
     if loss_maker(f):
         return 0, None              # losing money now: Lynch passes (forward P/E can't rescue it)
+    if f.get("forwardPE") is not None and f["forwardPE"] < 0:
+        return 0, None              # Dec 27: analysts expect a loss next year (IONQ): today's profit looks one-time
     pe = f.get("trailingPE") or f.get("forwardPE")
     peg = f.get("trailingPegRatio") or f.get("pegRatio")
     eg = f.get("earningsGrowth")
