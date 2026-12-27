@@ -83,7 +83,10 @@ def build_universe(quick=False):
             names += got
         except Exception as e:
             print(f"  {fn.__name__} failed ({e}); continuing without it")
-    return list(dict.fromkeys(names))
+    names = list(dict.fromkeys(names))
+    # Dec 27: one company, two share classes (FOX/FOXA) was logged as two picks. Keep one.
+    have = set(names)
+    return [t for t in names if not (t in config.SHARE_CLASS_DUPES and config.SHARE_CLASS_DUPES[t] in have)]
 
 
 # ==================================================================== data ===
