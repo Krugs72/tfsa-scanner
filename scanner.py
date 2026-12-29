@@ -1480,8 +1480,10 @@ def main(quick=False):
         df.at[i, "gw_jump"] = jump
         fl = list(df.at[i, "red_flags"])
         big = jump is not None and jump >= 0.10 and (gw_g is None or gw_g >= 0.30)
-        # Dec 29: smaller deal but a big sales jump (RDN: goodwill from none to 3.9% of assets, sales +50%+)
-        doubled = jump is not None and jump >= 0.03 and rg >= 0.50 and (gw_g is None or gw_g >= 1.0)
+        # Dec 29: smaller deal but a big sales jump (RDN: goodwill from none to 3.9% of assets, sales +50%+).
+        # Only when goodwill started from none: "at least doubled" also caught NVDA (goodwill x3.7 but
+        # only 5.5% of assets, against sales +103% that a small buy can't explain).
+        doubled = jump is not None and jump >= 0.03 and rg >= 0.50 and gw_g is None
         if (big or doubled) and not any("acquisition" in x for x in fl):
             df.at[i, "red_flags"] = fl + [f"sales jump from an acquisition (goodwill +{jump * 100:.0f}% of assets in a year)"]
             acq_n += 1
