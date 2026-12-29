@@ -680,6 +680,26 @@ def acquisition_check(ticker):
     return (g0 - g1) / ta0, ((g0 / g1 - 1) if g1 > 0 else None)
 
 
+def op_income_growth(ticker):
+    """Dec 29 audit fix: operating income now vs the same quarter a year ago, from the quarterly
+    income statement. Used when profit doubled on modest sales growth (often a one-time item in
+    last year's quarter, so the profit jump overstates the business). None if it can't be read."""
+    import yfinance as yf
+    try:
+        q = yf.Ticker(ticker).quarterly_income_stmt
+    except Exception:
+        return None
+    if q is None or q.shape[1] < 5:
+        return None
+    r = _row(q, "Operating Income", "Total Operating Income As Reported")
+    if r is None:
+        return None
+    now, ago = r.iloc[0], r.iloc[4]
+    if pd.isna(now) or pd.isna(ago) or float(ago) <= 0:
+        return None
+    return float(now) / float(ago) - 1
+
+
 def piotroski(ticker):
     """Joseph Piotroski's F-Score: 9 yes/no checks on whether the business is really
     getting stronger (profit backed by cash, less debt, no new shares, better margins).
@@ -1239,7 +1259,7 @@ def write_reports(df, macro):
             "sector", "rev_growth", "eps_growth", "pe", "mcap_b", "ret_26w", "growth_score",
             "passes_raw", "legends_avail", "legends_na", "agree", "graham", "momentum", "growth", "dca_zone",
             "piotroski", "f_score", "shares_chg", "red_flags", "red_flag_count", "pick_ok", "growth_ok",
-            "ret_4w", "total_raw", "industry", "commodity_gate",
+            "ret_4w", "total_raw", "industry", "commodity_gate", "gw_jump", "op_growth",
             "target", "n_analysts", "upside", "st_bull"]
     df = df.reindex(columns=cols)
     df.to_csv(os.path.join(config.REPORT_DIR, "latest.csv"), index=False)
@@ -1445,8 +1465,11 @@ def main(quick=False):
         time.sleep(0.3)
     # Dec 27 audit fix: takeover check on the candidates + the fastest growers (they're the ones whose
     # "sales growth" can be bought). Old rule only caught it when next year's growth was under 15%.
-    fast = list(df[df.is_stock.astype(bool) & (pd.to_numeric(df.rev_growth, errors="coerce") >= 0.15)]
-                .sort_values("total_raw", ascending=False).ticker.head(0 if quick else 80))
+    # Dec 29: the extra lookups go to the top 100 by growth score (how Fast growers are picked), not by
+    # total score, so the fast growers actually get checked (PWR, ANET, NTAP, CVNA, APH, HNI were missed).
+    gs = add_growth_score(df.copy())["growth_score"]
+    fast = list(df.assign(_gs=gs)[df.is_stock.astype(bool) & (pd.to_numeric(df.rev_growth, errors="coerce") >= 0.10)]
+                .sort_values("_gs", ascending=False).ticker.head(0 if quick else 100))
     acq_n = 0
     for t in dict.fromkeys(cand + fast):
         i = df.index[df.ticker == t][0]
@@ -1456,12 +1479,32 @@ def main(quick=False):
         jump, gw_g = acquisition_check(t)
         df.at[i, "gw_jump"] = jump
         fl = list(df.at[i, "red_flags"])
-        if jump is not None and jump >= 0.10 and (gw_g is None or gw_g >= 0.30) \
-                and not any("acquisition" in x for x in fl):
+        big = jump is not None and jump >= 0.10 and (gw_g is None or gw_g >= 0.30)
+        # Dec 29: smaller deal but a big sales jump (RDN: goodwill from none to 3.9% of assets, sales +50%+)
+        doubled = jump is not None and jump >= 0.03 and rg >= 0.50 and (gw_g is None or gw_g >= 1.0)
+        if (big or doubled) and not any("acquisition" in x for x in fl):
             df.at[i, "red_flags"] = fl + [f"sales jump from an acquisition (goodwill +{jump * 100:.0f}% of assets in a year)"]
             acq_n += 1
         time.sleep(0.3)
     print(f"    acquisition check: {acq_n} flagged")
+    # Dec 29 audit fix: profit doubled on sales up under 50% (META, GEN): score the Growth legend's
+    # earnings part on operating income vs the same quarter a year ago instead. Left alone if missing.
+    df["op_growth"] = float("nan")
+    eg_all = pd.to_numeric(df.eps_growth, errors="coerce")
+    rg_all = pd.to_numeric(df.rev_growth, errors="coerce")
+    chk = df[df.is_stock.astype(bool) & (eg_all >= 1.0) & (rg_all < 0.50) & df.growth.notna()]
+    op_n = 0
+    for i in ([] if quick else chk.index):
+        og = op_income_growth(df.at[i, "ticker"])
+        if og is None:
+            continue
+        df.at[i, "op_growth"] = og
+        old_pts = 8                                   # eps growth >= 100% always earned the full 8
+        new_pts = 8 if og >= 0.25 else 4 if og >= 0.10 else 0
+        df.at[i, "growth"] = df.at[i, "growth"] - old_pts + new_pts
+        op_n += 1
+        time.sleep(0.3)
+    print(f"    operating income check: {op_n} of {len(chk)} rescored")
     df = score(df)
 
     # Red flags: each one costs 5 points; serious ones (or 2+) block a stock from the picks
