@@ -107,6 +107,8 @@ LEGENDS = ["cowan", "buffett", "lynch", "growth", "greenblatt", "piotroski", "gr
 LEGEND_LABELS = {"cowan": "Cowan", "buffett": "Buffett", "lynch": "Lynch", "growth": "Growth",
                  "greenblatt": "Greenblatt", "piotroski": "Piotroski", "graham": "Graham",
                  "oneil": "O'Neil", "momentum": "Momentum"}
+# SCORING FREEZE (Dec 29, 2026, Langley approved): no rule changes until about April 2027, real bug fixes
+# aside, so v4 gets a fair test. The January review is look-only.
 SCORING_VERSION = "v4"
 MIN_SALES_GROWTH = 0.10     # v4: non-DCA picks need sales growing 10%+ a year
 DCA_ZONE_BELOW_BAND = -15   # % below the 20-week line

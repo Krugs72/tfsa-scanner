@@ -1043,11 +1043,11 @@ def signal(r, regime, held):
     up = (("RECLAIMED" in trend) or (trend == "Uptrend")) and "isn't)" not in trend
     if held:
         if "JUST LOST" in trend:
-            return "EXIT WATCH - just fell below trend band"
+            return "CHECK NEWS - just fell below trend band"
         if "Overheated" in trend:
             return "TRIM WATCH - overheated, consider taking some profit"
         if trend == "Downtrend" and r["buffett"] < 6 and r["is_stock"]:
-            return "EXIT WATCH - weak business in a downtrend"
+            return "CHECK NEWS - weak business in a downtrend"
         if "RECLAIMED" in trend:
             return "ADD WATCH - trend just turned back up"
         return ""
