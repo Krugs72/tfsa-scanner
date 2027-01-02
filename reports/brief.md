@@ -1,16 +1,16 @@
-# ☀️ Morning brief · Jan 01
+# ☀️ Morning brief · Jan 02
 
-**Market:** RISK-OFF · BTC $49,214 (Downtrend)
+**Market:** RISK-OFF · BTC $47,208 (Downtrend)
 
 ## 🇨🇦 Canada growth (no FX fee)
-**1. ATZ.TO** ARITZIA INC · $150.65 · Growth 89/100
-   - Sales +44% · Earnings +204% · P/E 30
-   - Uptrend, -3% in 6 months
-   - Passes Cowan, Buffett, Growth, Piotroski
-**2. CLS.TO** CELESTICA INC · $324.63 · Growth 89/100
+**1. CLS.TO** CELESTICA INC · $324.63 · Growth 89/100
    - Sales +82% · Earnings +48% · P/E 22
    - Quality business 16% below its trend line: Cowen-style slow-buy zone
    - Passes Cowan, Buffett, Lynch, Growth, Piotroski
+**2. ATZ.TO** ARITZIA INC · $150.65 · Growth 89/100
+   - Sales +44% · Earnings +204% · P/E 30
+   - Uptrend, -3% in 6 months
+   - Passes Cowan, Buffett, Growth, Piotroski
 **3. SHOP.TO** SHOPIFY INC · $249.12 · Growth 78/100
    - Sales +32% · Earnings +75% · P/E 110
    - Uptrend, +45% in 6 months
@@ -37,7 +37,7 @@
 
 ## 👀 Close watch (gold, silver, Bitcoin, MSTR)
 _Trigger = a WEEKLY close above the 'reclaim at' price (Sunday report confirms)._
-- **Bitcoin** $49,214.49 · day -1.4% · week -0.2% · -22.2% vs trend line · reclaim at $70,608.89 (+43.5% away) · +14% off 1-yr low
+- **Bitcoin** $47,207.64 · day -4.3% · week -4.1% · -23.6% vs trend line · reclaim at $69,026.93 (+46.2% away) · +10% off 1-yr low
 - **Gold (CGL.C/ZGLD)** C$43.04 · day +1.7% · week +0.1% · -7.3% vs trend line · reclaim at C$48.30 (+12.2% away) · +2% off 1-yr low · bottom signs 1/4 (no new 1-yr low in 2 weeks)
 - **Silver (PSLV)** C$19.62 · day +5.2% · week +2.5% · -17.6% vs trend line · reclaim at C$25.34 (+29.1% away) · +5% off 1-yr low · bottom signs 0/4 · 🔔 BIG MOVE
 - **Wheaton (WPM)** C$194.36 · day +1.5% · week +1.4% · +0.3% vs trend line · reclaim at C$197.74 (+1.7% away) · +34% off 1-yr low · bottom signs 1/4 (no new 1-yr low in 2 weeks)
